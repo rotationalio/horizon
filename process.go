@@ -173,6 +173,11 @@ func (p *process) Run(ctx context.Context) (output *task.Output, err error) {
 		return p.output, fmt.Errorf("generate task output: %w", err)
 	}
 
+	// Validate the output against the task
+	if err = p.task.ValidateOutput(p.output); err != nil {
+		return p.output, fmt.Errorf("validate task output: %w", err)
+	}
+
 	return p.output, nil
 }
 

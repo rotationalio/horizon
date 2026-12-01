@@ -35,13 +35,19 @@ func (s *Schema) Clone() *Schema {
 // Validate the JSON schema against the data.
 func (s *Schema) Validate(data any) (err error) {
 	var (
-		raw      json.RawMessage
-		schema   jsonschema.Schema
-		resolved *jsonschema.Resolved
+		ok         bool
+		schemaData any
+		raw        json.RawMessage
+		schema     jsonschema.Schema
+		resolved   *jsonschema.Resolved
 	)
 
-	if raw, err = s.JSON(); err != nil {
+	if schemaData, err = s.Schema(); err != nil {
 		return err
+	}
+
+	if raw, ok = schemaData.(json.RawMessage); !ok {
+		return errors.ErrInvalidJSONSchema
 	}
 
 	if err = json.Unmarshal(raw, &schema); err != nil {

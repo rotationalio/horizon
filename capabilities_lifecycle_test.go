@@ -21,6 +21,7 @@ import (
 	"go.rtnl.ai/horizon/capabilities"
 	"go.rtnl.ai/horizon/config"
 	"go.rtnl.ai/horizon/errors"
+	"go.rtnl.ai/horizon/modality"
 	"go.rtnl.ai/horizon/params"
 	"go.rtnl.ai/horizon/prompts"
 	"go.rtnl.ai/horizon/provider"
@@ -125,7 +126,7 @@ func TestCapabilitiesTracing(t *testing.T) {
 		// synchronously in the recorder.
 		before := len(recorder.Ended())
 		ctx, root := tracing.Tracer("horizon.test").Start(context.Background(), "test.request")
-		_, err := runProcessTest(t, ctx, inference, runner, &schema.Output{})
+		_, err := runProcessTest(t, ctx, inference, runner, &schema.Output{Modality: modality.Text})
 		root.End()
 
 		require.NoError(t, err)
@@ -542,14 +543,14 @@ func TestCapabilitiesLaterTurnFailures(t *testing.T) {
 				turn++
 				if turn == 1 {
 					response := capabilityTestResponse(prompts.ToolCall{CallID: "first", Name: "lookup", Arguments: `{}`})
-					response.Attachments = attachments.Attachments{{Filename: "first.txt", Data: []byte("completed")}}
+					response.Attachments = attachments.Attachments{{Filename: "first.txt", Data: []byte("completed"), ContentType: "text/plain"}}
 					return response, nil
 				}
 				require.Equal(t, 2, turn, "neither later failure nor finalization may retry completed calls")
 				require.Equal(t, "first", request.Input[0].ToolCalls[0].CallID)
 				require.Equal(t, "done", request.Input[1].ToolResults[0].Content)
 				response := processTestResponse()
-				response.Attachments = attachments.Attachments{{Filename: "later.txt", Data: []byte("later")}}
+				response.Attachments = attachments.Attachments{{Filename: "later.txt", Data: []byte("later"), ContentType: "text/plain"}}
 				switch tt.name {
 				case "nil later response":
 					return nil, nil
@@ -586,7 +587,7 @@ func TestCapabilitiesLaterTurnFailures(t *testing.T) {
 				}
 				return nil
 			}
-			outputSchema := &schema.Output{}
+			outputSchema := &schema.Output{Modality: modality.Text}
 			if tt.name == "invalid final JSON and provider error" {
 				outputSchema.Schema = &schema.Schema{MimeType: mime.ApplicationJSON}
 			}
@@ -708,7 +709,7 @@ func TestCapabilitiesBudgetBoundaries(t *testing.T) {
 			}
 
 			// Execute; call count must not consume the model-response turn allowance.
-			output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{})
+			output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{Modality: modality.Text})
 
 			// Assert exact-boundary success or zero dispatch from an over-budget batch.
 			if tt.wantError {
@@ -848,7 +849,7 @@ func TestCapabilitiesMixedBatchOutcomes(t *testing.T) {
 			}
 
 			// Execute the whole batch without automatically retrying its failed member.
-			output, err := runProcessTest(t, ctx, inference, runner, &schema.Output{})
+			output, err := runProcessTest(t, ctx, inference, runner, &schema.Output{Modality: modality.Text})
 
 			// Assert sequential attempts and retention of only the completed results.
 			if len(tt.wantErrors) == 0 {

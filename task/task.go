@@ -13,6 +13,7 @@ import (
 	"go.rtnl.ai/horizon/provider"
 	"go.rtnl.ai/horizon/schema"
 	"go.rtnl.ai/ulid"
+	"go.rtnl.ai/x/mime"
 	"go.rtnl.ai/x/semver"
 	"go.rtnl.ai/x/validation"
 )
@@ -93,6 +94,31 @@ func (t *Task) ValidateInput(input *Input) (err error) {
 		if t.Input.Schema != nil {
 			if err = t.Input.Schema.Validate(input.Context); err != nil {
 				return errors.Join(errors.ErrInvalidInput, err)
+			}
+		}
+	}
+
+	return nil
+}
+
+// Validate the task against the output.
+func (t *Task) ValidateOutput(output *Output) (err error) {
+	if t.Output != nil {
+		var m modality.Modality
+		if m, err = output.Modality(); err != nil {
+			return errors.ErrUnknownOutputModality
+		}
+
+		// Ensure the modality of the output matches the schema.
+		if missing := m &^ t.Output.Modality; missing != 0 {
+			return errors.Join(errors.ErrUnexpectedOutputModality, errors.New(fmt.Sprintf("output modality %s is not compatible with the task", missing.String())))
+		}
+
+		// Validate the output against the schema
+		// FIXME: Only JSON schemas are supported
+		if t.Output.Schema != nil && t.Output.Schema.MimeType == mime.ApplicationSchemaJSON {
+			if err = t.Output.Schema.Validate(output.Output); err != nil {
+				return errors.Join(errors.ErrInvalidOutput, err)
 			}
 		}
 	}

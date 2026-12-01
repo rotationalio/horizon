@@ -15,6 +15,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"go.rtnl.ai/horizon/attachments"
+	"go.rtnl.ai/horizon/modality"
 	"go.rtnl.ai/horizon/prompts"
 	"go.rtnl.ai/horizon/prompts/templates"
 	"go.rtnl.ai/horizon/provider"
@@ -83,7 +84,7 @@ func TestCapabilitiesAttachmentCache(t *testing.T) {
 				}
 
 				// Execute with application-owned URL-only input.
-				output, err := runProcessTest(t, context.Background(), inference, host, &schema.Output{}, &task.Input{Attachments: attachments.Attachments{file}})
+				output, err := runProcessTest(t, context.Background(), inference, host, &schema.Output{Modality: modality.Text}, &task.Input{Attachments: attachments.Attachments{file}})
 
 				// Assert exactly one download, two turns, and an unchanged original attachment.
 				require.NoError(t, err)
@@ -130,7 +131,7 @@ func TestCapabilitiesProcessedAttachmentOwnership(t *testing.T) {
 	}
 
 	// Execute two turns with one preprocessing pass and two independent guard edits.
-	output, err := runProcessTest(t, context.Background(), inference, host, &schema.Output{}, &task.Input{Attachments: attachments.Attachments{input}})
+	output, err := runProcessTest(t, context.Background(), inference, host, &schema.Output{Modality: modality.Text}, &task.Input{Attachments: attachments.Attachments{input}})
 
 	// Assert guard edits stayed isolated and the attachment-only user was added once.
 	require.NoError(t, err)

@@ -13,6 +13,7 @@ import (
 	"go.rtnl.ai/horizon/actions"
 	"go.rtnl.ai/horizon/capabilities"
 	"go.rtnl.ai/horizon/errors"
+	"go.rtnl.ai/horizon/modality"
 	"go.rtnl.ai/horizon/params"
 	"go.rtnl.ai/horizon/prompts"
 	"go.rtnl.ai/horizon/prompts/templates"
@@ -368,7 +369,7 @@ func TestCapabilitiesArgumentRecovery(t *testing.T) {
 			}
 
 			// Execute recovery; Horizon supplies a result, but does not retry the executor.
-			output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{})
+			output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{Modality: modality.Text})
 
 			// Local rejection still records a request/result pair without dispatch.
 			request, response := requireCapabilityActionPair(t, output.Actions, "call")
@@ -491,7 +492,7 @@ func TestCapabilitiesExecutorOutcomes(t *testing.T) {
 
 			// Execute; successful results and recoverable failures allow another model
 			// turn, but terminal executor errors stop the loop.
-			output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{})
+			output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{Modality: modality.Text})
 
 			// Every executor outcome records exactly one response at its boundary.
 			_, response := requireCapabilityActionPair(t, output.Actions, "call")

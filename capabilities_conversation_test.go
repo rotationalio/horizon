@@ -405,7 +405,7 @@ func TestCapabilitiesConcurrentIsolation(t *testing.T) {
 	}
 
 	// Assert each returned transcript and selection belongs only to its execution.
-	for _ = range runs {
+	for range runs {
 		got := <-results
 		require.NoError(t, got.err)
 		require.Equal(t, got.id, got.output.Output)

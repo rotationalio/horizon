@@ -557,5 +557,3 @@ func inferenceConfig(t *testing.T) provider.Config {
 	t.Cleanup(server.Close)
 	return provider.Config{ID: testProviderID, APIType: provider.APITypeOpenAIChatCompletions, ProviderType: provider.ProviderTypeOpenAICompatible, InferenceEndpoint: server.URL + "/v1", CatalogEndpoint: server.URL + "/v1/models", DefaultModel: "test-model", Credentials: auth.NewNone()}
 }
-
-func ptrConfig(config provider.Config) *provider.Config { return &config }

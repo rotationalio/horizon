@@ -224,7 +224,7 @@ func TestHandler(t *testing.T) {
 				runner.OnFinalize = func(_ context.Context, output *task.Output, _ error) error {
 					output.Output = "Hello, world!"
 					if tt.name == "ReplyAttachments" {
-						output.Attachments = attachments.Attachments{{Filename: "test.txt", Data: []byte("Generated file content.")}}
+						output.Attachments = attachments.Attachments{{Filename: "test.txt", Data: []byte("Generated file content."), ContentType: "text/plain"}}
 					}
 					return nil
 				}
@@ -353,6 +353,15 @@ func TestHandlerErrors(t *testing.T) {
 			name:        "Finalize",
 			path:        "/task",
 			task:        &task.Task{Output: &schema.Output{}},
+			body:        `{}`,
+			finalizeErr: true,
+			status:      http.StatusInternalServerError,
+			created:     1,
+		},
+		{
+			name:        "InvalidOutput",
+			path:        "/task",
+			task:        &task.Task{Output: &schema.Output{Modality: modality.Image}},
 			body:        `{}`,
 			finalizeErr: true,
 			status:      http.StatusInternalServerError,

@@ -84,25 +84,6 @@ func TestProcessInvalidTask(t *testing.T) {
 	require.ErrorContains(t, err, "invalid task")
 }
 
-// Test that output schema validation errors are returned.
-func TestProcessInvalidOutput(t *testing.T) {
-	inference := mockprovider.New(ulid.Make())
-	inference.OnGenerate = func(context.Context, *provider.Request) (*provider.Response, error) {
-		return processTestResponse(), nil
-	}
-	runner := &processTestRunner{
-		finalize: func(_ context.Context, output *task.Output, executionErr error) error {
-			require.Equal(t, task.OutcomeFailed, output.Outcome)
-			return nil
-		},
-	}
-
-	// Should fail validation since the task output modality is Image
-	output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{Modality: modality.Image})
-	require.ErrorContains(t, err, "validate task output")
-	require.Equal(t, task.OutcomeFailed, output.Outcome)
-}
-
 // A finalization failure updates a successful execution's returned outcome.
 func TestProcessRunFinalizeFailureMarksOutputFailed(t *testing.T) {
 	inference := mockprovider.New(ulid.Make())

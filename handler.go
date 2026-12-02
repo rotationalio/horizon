@@ -109,6 +109,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Validate the output against the task.
+	if err = tsk.ValidateOutput(output); err != nil {
+		span.AddEvent("horizon.handler.output_validation_failed")
+		replyJSON(w, api.Error(err), http.StatusInternalServerError)
+		return
+	}
+
 	// Write the output to the HTTP response.
 	if err = replyOutput(w, output); err != nil {
 		span.AddEvent("horizon.handler.response_write_failed")

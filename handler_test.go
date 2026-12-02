@@ -59,7 +59,7 @@ func TestHandlerInference(t *testing.T) {
 	handler.Router().Insert("/task", &task.Task{
 		Model:    task.Model{Slug: "test-model"},
 		Provider: &config,
-		Output:   &schema.Output{},
+		Output:   &schema.Output{Modality: modality.Text},
 	})
 
 	// Perform an HTTP request to the task endpoint with a response recorder.
@@ -112,7 +112,7 @@ func TestHandlerActionEncodingFailure(t *testing.T) {
 					Meta:   provider.Meta{"unsupported": make(chan int)},
 				}
 				if multipartOutput {
-					response.Attachments = attachments.Attachments{{Filename: "result.txt", Data: []byte("file content")}}
+					response.Attachments = attachments.Attachments{{Filename: "result.txt", Data: []byte("file content"), ContentType: "text/plain"}}
 				}
 				return response, nil
 			}
@@ -121,7 +121,7 @@ func TestHandlerActionEncodingFailure(t *testing.T) {
 			require.NoError(t, err)
 			handler := h.Handler()
 			handler.Router().Insert("/task", &task.Task{
-				Model: task.Model{Slug: "test-model"}, Provider: &config, Output: &schema.Output{},
+				Model: task.Model{Slug: "test-model"}, Provider: &config, Output: &schema.Output{Modality: modality.Text},
 			})
 
 			response := httptest.NewRecorder()
@@ -224,7 +224,7 @@ func TestHandler(t *testing.T) {
 				runner.OnFinalize = func(_ context.Context, output *task.Output, _ error) error {
 					output.Output = "Hello, world!"
 					if tt.name == "ReplyAttachments" {
-						output.Attachments = attachments.Attachments{{Filename: "test.txt", Data: []byte("Generated file content.")}}
+						output.Attachments = attachments.Attachments{{Filename: "test.txt", Data: []byte("Generated file content."), ContentType: "text/plain"}}
 					}
 					return nil
 				}
@@ -245,7 +245,7 @@ func TestHandler(t *testing.T) {
 			}))
 			_, err := h.GetOrCreateProvider(testProviderConfig(), readyProvider())
 			require.NoError(t, err)
-			tsk := &task.Task{Input: &schema.Input{Modality: modality.Text | modality.Document}, Output: &schema.Output{}}
+			tsk := &task.Task{Input: &schema.Input{Modality: modality.Text | modality.Document}, Output: &schema.Output{Modality: modality.Text}}
 			handler := h.Handler()
 			handler.Router().Insert("/task", tsk)
 			response := httptest.NewRecorder()
@@ -358,6 +358,15 @@ func TestHandlerErrors(t *testing.T) {
 			status:      http.StatusInternalServerError,
 			created:     1,
 		},
+		{
+			name:        "InvalidOutput",
+			path:        "/task",
+			task:        &task.Task{Output: &schema.Output{Modality: modality.Image}},
+			body:        `{}`,
+			finalizeErr: true,
+			status:      http.StatusInternalServerError,
+			created:     1,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -413,7 +422,7 @@ func TestHandlerRoutes(t *testing.T) {
 	_, err := h.GetOrCreateProvider(testProviderConfig(), readyProvider())
 	require.NoError(t, err)
 	handler := h.Handler()
-	first := &task.Task{Name: "first", Output: &schema.Output{}}
+	first := &task.Task{Name: "first", Output: &schema.Output{Modality: modality.Text}}
 	require.False(t, handler.Router().Insert("/task", first))
 	require.Equal(t, 1, handler.Router().Size())
 	found, ok := handler.Router().Get("/task")
@@ -421,7 +430,7 @@ func TestHandlerRoutes(t *testing.T) {
 	require.Same(t, first, found)
 	for _, name := range []string{"first", "replacement"} {
 		if name == "replacement" {
-			require.True(t, handler.Router().Insert("/task", &task.Task{Name: name, Output: &schema.Output{}}))
+			require.True(t, handler.Router().Insert("/task", &task.Task{Name: name, Output: &schema.Output{Modality: modality.Text}}))
 		}
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/task", nil))
@@ -448,7 +457,7 @@ func TestHandlerServeMux(t *testing.T) {
 	require.NoError(t, err)
 	h.Handler().Router().Insert("/task", &task.Task{
 		Provider: &config,
-		Output:   &schema.Output{},
+		Output:   &schema.Output{Modality: modality.Text},
 	})
 	mux := http.NewServeMux()
 	mux.Handle("/", h.Handler())
@@ -474,8 +483,8 @@ func TestHandlerConcurrent(t *testing.T) {
 	_, err := h.GetOrCreateProvider(testProviderConfig(), readyProvider())
 	require.NoError(t, err)
 	handler := h.Handler()
-	first := &task.Task{Output: &schema.Output{}}
-	second := &task.Task{Name: "replacement", Output: &schema.Output{}}
+	first := &task.Task{Output: &schema.Output{Modality: modality.Text}}
+	second := &task.Task{Name: "replacement", Output: &schema.Output{Modality: modality.Text}}
 	handler.Router().Insert("/task", first)
 	responses := make(chan *httptest.ResponseRecorder, requests)
 	updated := make(chan struct{})

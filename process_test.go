@@ -47,7 +47,7 @@ func TestProcessRunSuccessfulInference(t *testing.T) {
 		return nil
 	}
 
-	output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{})
+	output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{Modality: modality.Text})
 
 	require.NoError(t, err)
 	require.NotNil(t, output)
@@ -99,7 +99,7 @@ func TestProcessRunFinalizeFailureMarksOutputFailed(t *testing.T) {
 		},
 	}
 
-	output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{})
+	output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{Modality: modality.Text})
 
 	require.ErrorIs(t, err, runner.finalizeErr)
 	require.Equal(t, task.OutcomeFailed, output.Outcome)
@@ -199,7 +199,7 @@ func TestProcessOutputGuardMutationsIgnored(t *testing.T) {
 	response.Output[0].Type = prompts.TypeMessage
 	response.Output[0].Meta = map[string]any{"nested": []any{"original"}}
 	response.Meta = provider.Meta{"nested": map[string]any{"value": "original"}}
-	response.Attachments = attachments.Attachments{{Filename: "file.txt", Data: []byte("abc")}}
+	response.Attachments = attachments.Attachments{{Filename: "file.txt", Data: []byte("abc"), ContentType: "text/plain"}}
 	original := response.Clone()
 	inference := mockprovider.New(ulid.Make())
 	inference.OnGenerate = func(context.Context, *provider.Request) (*provider.Response, error) {
@@ -220,7 +220,7 @@ func TestProcessOutputGuardMutationsIgnored(t *testing.T) {
 	}}
 
 	// An accepted response remains the provider's original answer, not the edits.
-	output, err := runProcessTest(t, t.Context(), inference, runner, &schema.Output{})
+	output, err := runProcessTest(t, t.Context(), inference, runner, &schema.Output{Modality: modality.Text})
 	require.NoError(t, err)
 	require.Equal(t, original, response)
 	require.Equal(t, "answer", output.Output)
@@ -294,7 +294,7 @@ func TestProcessRunUsesFinalAnswerPhase(t *testing.T) {
 		return response, nil
 	}
 
-	output, err := runProcessTest(t, context.Background(), inference, &processTestRunner{}, &schema.Output{})
+	output, err := runProcessTest(t, context.Background(), inference, &processTestRunner{}, &schema.Output{Modality: modality.Text})
 
 	require.NoError(t, err)
 	require.Equal(t, "final", output.Output)
@@ -320,7 +320,7 @@ func TestProcessRunRejectsMalformedJSONOutput(t *testing.T) {
 
 // Exercises response selection and output formats through the full generation lifecycle.
 func TestProcessRunCaptureResponse(t *testing.T) {
-	file := &attachments.Attachment{Filename: "answer.txt", Data: []byte("attachment")}
+	file := &attachments.Attachment{Filename: "answer.txt", Data: []byte("attachment"), ContentType: "text/plain"}
 	text := func(content string) prompts.Prompts {
 		return prompts.Prompts{{Role: prompts.RoleAssistant, Content: content}}
 	}
@@ -375,7 +375,6 @@ func TestProcessRunCaptureResponse(t *testing.T) {
 		{
 			name:     "unknown MIME",
 			messages: text("answer"),
-			schema:   &schema.Schema{},
 			want:     "answer",
 			wantMIME: mime.TextPlain,
 		},
@@ -573,6 +572,7 @@ func TestProcessRunCaptureResponse(t *testing.T) {
 			messages: text(`[1,2]`),
 			schema: &schema.Schema{
 				MimeType: mime.ApplicationSchemaJSON,
+				Data:     `{"type": "array"}`,
 			},
 			want:     json.RawMessage(`[1,2]`),
 			wantMIME: mime.ApplicationSchemaJSON,
@@ -650,7 +650,7 @@ func TestProcessRunCaptureResponse(t *testing.T) {
 			}
 
 			// Execute through Horizon.Run with the case's declared output schema.
-			output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{Schema: tt.schema})
+			output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{Modality: modality.Text, Schema: tt.schema})
 
 			// Assert the returned error and outcome agree with the case's expected result.
 			if tt.wantErr != nil {
@@ -969,7 +969,7 @@ func TestProcessRunOptionalGuards(t *testing.T) {
 			}
 
 			// Execute the same task with only this case's selected interfaces available.
-			output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{})
+			output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{Modality: modality.Text})
 
 			// Assert execution succeeds for every combination, including no guards.
 			require.NoError(t, err)
@@ -1036,7 +1036,7 @@ func TestProcessRunRequiresTaskRunnerAndOutput(t *testing.T) {
 func TestProcessPrepareBuildsConfiguredProvider(t *testing.T) {
 	config := inferenceConfig(t)
 	h := newTestHorizon(t, testFactory(func(context.Context) (task.Runner, error) { return &processTestRunner{}, nil }))
-	output, err := h.Run(context.Background(), nil, &task.Task{Provider: &config, Output: &schema.Output{}})
+	output, err := h.Run(context.Background(), nil, &task.Task{Provider: &config, Output: &schema.Output{Modality: modality.Text}})
 	require.NoError(t, err)
 	require.Equal(t, "generated", output.Output)
 }
@@ -1067,7 +1067,7 @@ func TestProcessConcurrentIsolation(t *testing.T) {
 	original := &task.Task{
 		Provider: &config,
 		Model:    task.Model{Slug: "shared-model"},
-		Output:   &schema.Output{},
+		Output:   &schema.Output{Modality: modality.Text},
 	}
 	h := newTestHorizon(t, testFactory(func(ctx context.Context) (task.Runner, error) {
 		executionID, ok := ctx.Value(executionKey{}).(string)
@@ -1166,7 +1166,7 @@ func TestProcessOutputMessages(t *testing.T) {
 	}{runner, renderer}
 
 	// Execute the normal single-generation lifecycle, including Finalize.
-	output, err := runProcessTest(t, context.Background(), inference, host, &schema.Output{})
+	output, err := runProcessTest(t, context.Background(), inference, host, &schema.Output{Modality: modality.Text})
 
 	// The final answer remains assistant text while the full transcript is returned by default.
 	require.NoError(t, err)
@@ -1212,7 +1212,7 @@ func TestProcessOutputMessageFilters(t *testing.T) {
 		*mock.Renderer
 	}{runner, renderer}
 
-	output, err := runProcessTest(t, context.Background(), inference, host, &schema.Output{})
+	output, err := runProcessTest(t, context.Background(), inference, host, &schema.Output{Modality: modality.Text})
 
 	require.NoError(t, err)
 	filtered := output.Messages().FilterOutTypes(prompts.TypeRefusal).FilterOutRoles(prompts.RoleDeveloper)
@@ -1379,7 +1379,7 @@ func TestProcessActionLog(t *testing.T) {
 
 			// Execute through the actual process so recording order and acceptance
 			// are tested at the provider/guard boundaries, not just via helpers.
-			output, err := runProcessTest(t, ctx, inference, host, &schema.Output{})
+			output, err := runProcessTest(t, ctx, inference, host, &schema.Output{Modality: modality.Text})
 			if test.cancelled {
 				require.ErrorIs(t, err, context.Canceled)
 			} else if test.inputRejected || test.outputRejected {

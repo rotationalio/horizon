@@ -18,6 +18,7 @@ import (
 	"go.rtnl.ai/horizon/schema"
 	"go.rtnl.ai/horizon/task"
 	"go.rtnl.ai/ulid"
+	"go.rtnl.ai/x/mime"
 	"go.rtnl.ai/x/validation"
 	"go.yaml.in/yaml/v3"
 )
@@ -345,6 +346,69 @@ func TestValidateInput(t *testing.T) {
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			err := testCase.task.ValidateInput(testCase.input)
+			if testCase.err != nil {
+				require.Error(t, err)
+				require.ErrorContains(t, err, testCase.err.Error())
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
+}
+
+func TestValidateOutput(t *testing.T) {
+	testCases := []struct {
+		name   string
+		task   *task.Task
+		output *task.Output
+		err    error
+	}{
+		{
+			name: "no output schema",
+			task: &task.Task{},
+		},
+		{
+			name:   "JSON only response",
+			task:   &task.Task{Output: &schema.Output{Modality: modality.Text}},
+			output: &task.Output{Output: `{"name": "John"}`},
+		},
+		{
+			name:   "JSON and attachments",
+			task:   &task.Task{Output: &schema.Output{Modality: modality.Text | modality.Image | modality.Document}},
+			output: &task.Output{Output: `{"name": "John"}`, Attachments: attachments.Attachments{{ContentType: "image/png"}}},
+		},
+		{
+			name:   "unknown modality",
+			task:   &task.Task{Output: &schema.Output{}},
+			output: &task.Output{Attachments: attachments.Attachments{{ContentType: "not-a-mimetype"}}},
+			err:    errors.ErrUnknownOutputModality,
+		},
+		{
+			name:   "attachment not supported",
+			task:   &task.Task{Output: &schema.Output{Modality: modality.Audio}},
+			output: &task.Output{Attachments: attachments.Attachments{{ContentType: "image/png"}}},
+			err:    errors.ErrUnexpectedOutputModality,
+		},
+		{
+			name: "only one attachment supported",
+			task: &task.Task{Output: &schema.Output{Modality: modality.Text}},
+			output: &task.Output{Attachments: attachments.Attachments{
+				{ContentType: "text/plain"},
+				{ContentType: "application/pdf"},
+			}},
+			err: errors.ErrUnexpectedOutputModality,
+		},
+		{
+			name:   "invalid input",
+			task:   &task.Task{Output: &schema.Output{Modality: modality.Text, Schema: &schema.Schema{MimeType: mime.ApplicationSchemaJSON, Data: `{"type":"object","properties":{"name":{"type":"number"}}}`}}},
+			output: &task.Output{Output: `{"name": "John"}`},
+			err:    errors.ErrInvalidOutput,
+		},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			err := testCase.task.ValidateOutput(testCase.output)
 			if testCase.err != nil {
 				require.Error(t, err)
 				require.ErrorContains(t, err, testCase.err.Error())

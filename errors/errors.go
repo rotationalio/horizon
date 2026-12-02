@@ -41,6 +41,9 @@ var (
 	ErrTaskRequired               = errors.New("task is required")
 	ErrMissingInput               = errors.New("missing input for task")
 	ErrInvalidInput               = errors.New("task input validation failed")
+	ErrInvalidOutput              = errors.New("task output validation failed")
+	ErrUnknownOutputModality      = errors.New("could not determine modality from task output")
+	ErrUnexpectedOutputModality   = errors.New("unexpected output modality")
 
 	// Prompt and message conversion errors
 	ErrToolMessageMissingResults = errors.New("tool message must contain tool results")

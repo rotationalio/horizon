@@ -542,8 +542,11 @@ func TestResponsesIntegration(t *testing.T) {
 		rep, _ := generateWithOpenRouterModels(t, client, ctx, req, testenv.OpenRouterImageGenerationModels(t))
 		require.NotNil(t, rep)
 		require.Len(t, rep.Attachments, 1)
+
 		attachment := rep.Attachments[0]
-		require.Contains(t, attachment.ContentType, "png")
+		mt, err := mime.ParseMimeType(attachment.ContentType)
+		require.NoError(t, err)
+		require.True(t, mt.IsImage())
 		require.NotEmpty(t, attachment.Filename)
 		require.NotEmpty(t, attachment.Data)
 	})

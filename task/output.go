@@ -6,6 +6,7 @@ import (
 	"go.rtnl.ai/horizon/actions"
 	"go.rtnl.ai/horizon/attachments"
 	"go.rtnl.ai/horizon/capabilities"
+	"go.rtnl.ai/horizon/modality"
 	"go.rtnl.ai/horizon/prompts"
 	"go.rtnl.ai/x/mime"
 )
@@ -57,4 +58,22 @@ func (o *Output) Latency() time.Duration {
 		return 0
 	}
 	return o.Finished.Sub(o.Started)
+}
+
+// Return the modality of the task output.
+func (o *Output) Modality() (out modality.Modality, err error) {
+	if !o.MimeType.IsUnknown() {
+		out = modality.FromMimeType(o.MimeType)
+	}
+
+	// Include modality of generated attachments
+	for _, attachment := range o.Attachments {
+		var m modality.Modality
+		if m, err = modality.FromContentType(attachment.ContentType); err != nil {
+			return 0, err
+		}
+		out |= m
+	}
+
+	return out, nil
 }

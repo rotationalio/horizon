@@ -249,6 +249,8 @@ func FromMimeType(mimeType mime.Type) Modality {
 		switch mimeType.Sub() {
 		case "json":
 			return Text
+		case "schema+json":
+			return Text
 		case "mp4":
 			return Video
 		case "toml":

@@ -27,7 +27,7 @@ var defaultOpenRouterMultimodalModels = []string{
 
 // Lower cost models that support image output.
 var defaultOpenRouterImageModels = []string{
-	"openai/gpt-5-image-mini",
+	"google/gemini-3.1-flash-lite-image",
 	"microsoft/mai-image-2.6-flash",
 }
 

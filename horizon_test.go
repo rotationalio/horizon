@@ -13,6 +13,7 @@ import (
 	"go.rtnl.ai/horizon"
 	"go.rtnl.ai/horizon/config"
 	"go.rtnl.ai/horizon/errors"
+	"go.rtnl.ai/horizon/modality"
 	"go.rtnl.ai/horizon/prompts"
 	"go.rtnl.ai/horizon/provider"
 	"go.rtnl.ai/horizon/provider/auth"
@@ -50,7 +51,7 @@ func TestHorizonRun(t *testing.T) {
 		}))
 		_, err := h.GetOrCreateProvider(testProviderConfig(), readyProvider())
 		require.NoError(t, err)
-		tsk := &task.Task{Output: &schema.Output{}}
+		tsk := &task.Task{Output: &schema.Output{Modality: modality.Text}}
 
 		for range 2 {
 			output, err := h.Run(context.Background(), nil, tsk)
@@ -70,7 +71,7 @@ func TestHorizonRun(t *testing.T) {
 		}))
 		tsk := &task.Task{
 			Provider: &config,
-			Output:   &schema.Output{},
+			Output:   &schema.Output{Modality: modality.Text},
 		}
 		for range 2 {
 			_, err := h.Run(context.Background(), nil, tsk)
@@ -95,7 +96,7 @@ func TestHorizonRun(t *testing.T) {
 		}))
 		_, err := h.Run(context.Background(), nil, &task.Task{
 			Provider: &config,
-			Output:   &schema.Output{},
+			Output:   &schema.Output{Modality: modality.Text},
 		})
 		require.NoError(t, err)
 		require.Equal(t, original, config)
@@ -124,7 +125,7 @@ func TestHorizonRun(t *testing.T) {
 		}))
 		_, err := h.GetOrCreateProvider(testProviderConfig(), readyProvider())
 		require.NoError(t, err)
-		_, err = h.Run(ctx, nil, &task.Task{Output: &schema.Output{}})
+		_, err = h.Run(ctx, nil, &task.Task{Output: &schema.Output{Modality: modality.Text}})
 		require.NoError(t, err)
 	})
 
@@ -150,7 +151,7 @@ func TestHorizonRun(t *testing.T) {
 		h := newTestHorizon(t, testFactory(func(context.Context) (task.Runner, error) {
 			return noopRunner(), nil
 		}))
-		output, err := h.Run(context.Background(), nil, &task.Task{Provider: ptrConfig(inferenceConfig(t)), Output: &schema.Output{}})
+		output, err := h.Run(context.Background(), nil, &task.Task{Provider: new(inferenceConfig(t)), Output: &schema.Output{Modality: modality.Text}})
 		require.NoError(t, err)
 		require.NotNil(t, output)
 	})
@@ -400,14 +401,14 @@ func TestRun(t *testing.T) {
 			finalized = true
 			return nil
 		}
-		output, err := horizon.Run(context.Background(), nil, &task.Task{Provider: &config, Output: &schema.Output{}}, runner)
+		output, err := horizon.Run(context.Background(), nil, &task.Task{Provider: &config, Output: &schema.Output{Modality: modality.Text}}, runner)
 		require.NoError(t, err)
 		require.Equal(t, "generated", output.Output)
 		require.True(t, finalized)
 	})
 	t.Run("Prepare selects provider", func(t *testing.T) {
 		config := inferenceConfig(t)
-		original := &task.Task{Output: &schema.Output{}}
+		original := &task.Task{Output: &schema.Output{Modality: modality.Text}}
 		runner := noopRunner()
 		runner.OnPrepare = func(_ context.Context, tsk *task.Task) error {
 			tsk.Provider = &config
@@ -438,7 +439,7 @@ func TestHorizonRunConcurrent(t *testing.T) {
 	}))
 	_, err := h.GetOrCreateProvider(testProviderConfig(), readyProvider())
 	require.NoError(t, err)
-	tsk := &task.Task{Output: &schema.Output{}}
+	tsk := &task.Task{Output: &schema.Output{Modality: modality.Text}}
 	results := make(chan error, runs)
 	for range runs {
 		go func() {
@@ -460,7 +461,7 @@ func TestHorizonUnregister(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, h.RemoveProvider(config.ID))
 	require.False(t, h.RemoveProvider(config.ID))
-	_, err = h.Run(context.Background(), nil, &task.Task{Provider: &config, Output: &schema.Output{}})
+	_, err = h.Run(context.Background(), nil, &task.Task{Provider: &config, Output: &schema.Output{Modality: modality.Text}})
 	require.NoError(t, err)
 	require.True(t, h.RemoveProvider(config.ID), "execution recreates the evicted provider")
 }
@@ -556,5 +557,3 @@ func inferenceConfig(t *testing.T) provider.Config {
 	t.Cleanup(server.Close)
 	return provider.Config{ID: testProviderID, APIType: provider.APITypeOpenAIChatCompletions, ProviderType: provider.ProviderTypeOpenAICompatible, InferenceEndpoint: server.URL + "/v1", CatalogEndpoint: server.URL + "/v1/models", DefaultModel: "test-model", Credentials: auth.NewNone()}
 }
-
-func ptrConfig(config provider.Config) *provider.Config { return &config }

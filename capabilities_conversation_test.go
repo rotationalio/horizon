@@ -14,6 +14,7 @@ import (
 	"go.rtnl.ai/horizon/attachments"
 	"go.rtnl.ai/horizon/capabilities"
 	"go.rtnl.ai/horizon/errors"
+	"go.rtnl.ai/horizon/modality"
 	"go.rtnl.ai/horizon/params"
 	"go.rtnl.ai/horizon/prompts"
 	"go.rtnl.ai/horizon/prompts/templates"
@@ -131,7 +132,7 @@ func TestCapabilitiesConversation(t *testing.T) {
 	}
 
 	// Execute through the same Horizon.Run entry point used by applications.
-	output, err := runProcessTest(t, context.Background(), inference, composed, &schema.Output{})
+	output, err := runProcessTest(t, context.Background(), inference, composed, &schema.Output{Modality: modality.Text})
 
 	// Assert final-only output, cumulative usage, sequential execution, and one-time setup.
 	require.NoError(t, err)
@@ -226,7 +227,7 @@ func TestCapabilitiesInputGuardMutationsIgnored(t *testing.T) {
 		*capabilityTestRunner
 		*mock.Renderer
 	}{runner, renderer}
-	outputSchema := &schema.Output{Schema: &schema.Schema{MimeType: mime.TextPlain, Data: "original output schema"}}
+	outputSchema := &schema.Output{Modality: modality.Text, Schema: &schema.Schema{MimeType: mime.TextPlain, Data: "original output schema"}}
 	inference := mockprovider.New(ulid.Make())
 	inference.OnGenerate = func(_ context.Context, request *provider.Request) (*provider.Response, error) {
 		// Assert: provider input matches the canonical request, including nested fields.
@@ -293,7 +294,7 @@ func TestCapabilitiesModelDirectedRetry(t *testing.T) {
 	}
 
 	// Execute three inference turns, with only the two model-requested side effects.
-	output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{})
+	output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{Modality: modality.Text})
 
 	// Assert the diagnostic cause stayed private and each call ran exactly once.
 	require.NoError(t, err)
@@ -321,7 +322,7 @@ func TestCapabilitiesSelectionWithoutCalls(t *testing.T) {
 			}
 
 			// Execute through Run so the one-shot/capabilities branch is exercised.
-			output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{})
+			output, err := runProcessTest(t, context.Background(), inference, runner, &schema.Output{Modality: modality.Text})
 
 			// Assert setup runs only for a nonempty selection, with no executor dispatch.
 			require.NoError(t, err)
@@ -385,7 +386,7 @@ func TestCapabilitiesConcurrentIsolation(t *testing.T) {
 	}))
 	_, err := h.GetOrCreateProvider(configuration, inference)
 	require.NoError(t, err)
-	definition := &task.Task{Provider: &configuration, Output: &schema.Output{}}
+	definition := &task.Task{Provider: &configuration, Output: &schema.Output{Modality: modality.Text}}
 	type result struct {
 		id     string
 		output *task.Output
@@ -394,7 +395,7 @@ func TestCapabilitiesConcurrentIsolation(t *testing.T) {
 	results := make(chan result, runs)
 
 	// Execute concurrent runs against the same task definition and inference client.
-	for i := 0; i < runs; i++ {
+	for i := range runs {
 		id := fmt.Sprintf("run%d", i)
 		go func() {
 			ctx := context.WithValue(context.Background(), executionKey{}, id)
@@ -404,7 +405,7 @@ func TestCapabilitiesConcurrentIsolation(t *testing.T) {
 	}
 
 	// Assert each returned transcript and selection belongs only to its execution.
-	for i := 0; i < runs; i++ {
+	for range runs {
 		got := <-results
 		require.NoError(t, got.err)
 		require.Equal(t, got.id, got.output.Output)
@@ -469,7 +470,7 @@ func TestCapabilitiesExistingHistory(t *testing.T) {
 			}
 
 			// Execute with pre-existing conversation, not freshly rendered text alone.
-			output, err := runProcessTest(t, context.Background(), inference, host, &schema.Output{})
+			output, err := runProcessTest(t, context.Background(), inference, host, &schema.Output{Modality: modality.Text})
 
 			// Assert no historical side effect was repeated, and new calls kept their grouping.
 			if reuseID {
@@ -535,7 +536,7 @@ func TestCapabilitiesOptionalGuards(t *testing.T) {
 			}
 
 			// Execute a call/result exchange and a final inference for every interface combination.
-			output, err := runProcessTest(t, context.Background(), inference, host, &schema.Output{})
+			output, err := runProcessTest(t, context.Background(), inference, host, &schema.Output{Modality: modality.Text})
 
 			// Assert each guard runs once per turn only when its interface is exposed.
 			require.NoError(t, err)

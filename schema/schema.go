@@ -32,30 +32,39 @@ func (s *Schema) Clone() *Schema {
 	return &cloned
 }
 
-// Validate the JSON schema against the data.
-func (s *Schema) Validate(data any) (err error) {
+// Resolve the JSON schema from the schema data.
+func (s *Schema) Resolve() (resolved *jsonschema.Resolved, err error) {
 	var (
-		ok         bool
-		schemaData any
-		raw        json.RawMessage
-		schema     jsonschema.Schema
-		resolved   *jsonschema.Resolved
+		data   any
+		ok     bool
+		raw    json.RawMessage
+		schema jsonschema.Schema
 	)
 
-	if schemaData, err = s.Schema(); err != nil {
-		return err
+	if data, err = s.Schema(); err != nil {
+		return nil, err
 	}
 
-	if raw, ok = schemaData.(json.RawMessage); !ok {
-		return errors.ErrInvalidJSONSchema
+	if raw, ok = data.(json.RawMessage); !ok {
+		return nil, errors.ErrInvalidJSONSchema
 	}
 
 	if err = json.Unmarshal(raw, &schema); err != nil {
-		return errors.Join(errors.ErrInvalidJSONSchema, err)
+		return nil, errors.Join(errors.ErrInvalidJSONSchema, err)
 	}
 
 	if resolved, err = schema.Resolve(nil); err != nil {
-		return errors.Join(errors.ErrInvalidJSONSchema, err)
+		return nil, errors.Join(errors.ErrInvalidJSONSchema, err)
+	}
+
+	return resolved, nil
+}
+
+// Validate the JSON schema against the data.
+func (s *Schema) Validate(data any) (err error) {
+	var resolved *jsonschema.Resolved
+	if resolved, err = s.Resolve(); err != nil {
+		return err
 	}
 
 	if err = resolved.Validate(data); err != nil {
